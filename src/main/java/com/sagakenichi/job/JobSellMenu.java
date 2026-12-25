@@ -12,6 +12,7 @@ import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.plugin.java.JavaPlugin;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -84,6 +85,17 @@ final class JobSellMenu implements Listener {
         if (!(event.getWhoClicked() instanceof Player player)) return;
         int rawSlot = event.getRawSlot();
         if (rawSlot < 0 || rawSlot >= top.getSize()) return;
+        boolean sellAll = event.isRightClick();
+        // InventoryClickEvent may be in the middle of a server inventory mutation.
+        // Recheck the view and permissions on the next tick before changing inventory.
+        Bukkit.getScheduler().runTask(JavaPlugin.getProvidingPlugin(JobSellMenu.class), () -> {
+            if (!player.isOnline() || !player.hasPermission("job.use")
+                    || !player.getOpenInventory().getTopInventory().equals(top)) return;
+            handleClick(player, holder, rawSlot, sellAll);
+        });
+    }
+
+    private void handleClick(Player player, MenuHolder holder, int rawSlot, boolean sellAll) {
         if (holder instanceof MainHolder main) {
             SellCatalog.Category category = main.categories.get(rawSlot);
             if (category != null) openCategory(player, category);
@@ -94,7 +106,7 @@ final class JobSellMenu implements Listener {
         if (rawSlot == 53) { player.closeInventory(); return; }
         SellCatalog.Entry entry = categoryHolder.entries.get(rawSlot);
         if (entry == null) return;
-        sell(player, entry, event.isRightClick());
+        sell(player, entry, sellAll);
         openCategory(player, categoryHolder.category);
     }
 
